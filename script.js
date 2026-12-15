@@ -122,3 +122,14 @@ document.getElementById('admin-login').addEventListener('submit', async e=>{
 document.getElementById('logout').onclick=async()=>{await signOut(auth);await signInAnonymously(auth);};
 if(!auth.currentUser)signInAnonymously(auth).catch(err=>setStatus('로그인 실패: '+err.message));
 
+
+const mikuEasterEgg=document.getElementById('miku-easter-egg');
+if(mikuEasterEgg){
+  const playMikuEasterEgg=()=>{
+    mikuEasterEgg.classList.remove('is-dancing');
+    void mikuEasterEgg.offsetWidth;
+    mikuEasterEgg.classList.add('is-dancing');
+  };
+  mikuEasterEgg.addEventListener('click',playMikuEasterEgg);
+  mikuEasterEgg.addEventListener('animationend',event=>{if(event.animationName==='miku-dance')mikuEasterEgg.classList.remove('is-dancing');});
+}
