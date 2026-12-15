@@ -52,10 +52,11 @@ const dateInput=document.getElementById('date');
 const scheduleKind=document.getElementById('schedule-kind');
 const examTypeField=document.getElementById('exam-type-field');
 const examType=document.getElementById('exam-type');
+const taskLabel=document.getElementById('task-label');
 function isExamEvent(event){return event.kind==='exam'&&/^[1-4]$/.test(String(event.examType));}
 function scheduleLabel(event){return isExamEvent(event)?`${event.examType}회고사`:'수행평가';}
 function scheduleClass(event){return isExamEvent(event)?`event-exam-${event.examType}`:'event-performance';}
-function syncExamTypeField(){const isExam=scheduleKind.value==='exam';examTypeField.hidden=!isExam;examType.disabled=!isExam;if(!isExam)examType.value='';}
+function syncExamTypeField(){const isExam=scheduleKind.value==='exam';examTypeField.hidden=!isExam;examType.disabled=!isExam;taskLabel.textContent=isExam?'시험범위':'수행평가명';document.getElementById('task').placeholder=isExam?'예: 교과서 1~3단원':'예: 발표';if(!isExam)examType.value='';}
 scheduleKind.addEventListener('change',syncExamTypeField);
 syncExamTypeField();
 function startOfWeek(date){const d=new Date(date.getFullYear(),date.getMonth(),date.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return d;}
