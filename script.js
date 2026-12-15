@@ -49,12 +49,21 @@ updateClassMessage();
 const calendar=document.getElementById('calendar');
 const form=document.getElementById('event-form');
 const dateInput=document.getElementById('date');
+const scheduleKind=document.getElementById('schedule-kind');
+const examTypeField=document.getElementById('exam-type-field');
+const examType=document.getElementById('exam-type');
+function isExamEvent(event){return event.kind==='exam'&&/^[1-4]$/.test(String(event.examType));}
+function scheduleLabel(event){return isExamEvent(event)?`${event.examType}회고사`:'수행평가';}
+function scheduleClass(event){return isExamEvent(event)?`event-exam-${event.examType}`:'event-performance';}
+function syncExamTypeField(){const isExam=scheduleKind.value==='exam';examTypeField.hidden=!isExam;examType.disabled=!isExam;if(!isExam)examType.value='';}
+scheduleKind.addEventListener('change',syncExamTypeField);
+syncExamTypeField();
 function startOfWeek(date){const d=new Date(date.getFullYear(),date.getMonth(),date.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return d;}
 function addDays(date,n){const d=new Date(date);d.setDate(d.getDate()+n);return d;}
 function iso(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
 
 function daysLeft(ymd){const today=new Date();const a=Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());const [y,m,d]=ymd.split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-a)/86400000);}
-function render(){const isMonth=viewMode==='month';const monthFirst=new Date(monthDate.getFullYear(),monthDate.getMonth(),1);const monthLast=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0);const first=isMonth?startOfWeek(monthFirst):weekStart;const end=isMonth?addDays(startOfWeek(monthLast),6):addDays(weekStart,6);document.getElementById('range').textContent=isMonth?`${monthDate.getFullYear()}년 ${monthDate.getMonth()+1}월`:`${iso(weekStart)} ~ ${iso(end)}`;document.getElementById('today').textContent=isMonth?'이번 달':'이번 주';const plannerToggle=document.getElementById('planner-toggle');plannerToggle.textContent=isMonth?'Monthly Planner':'Weekly Planner';plannerToggle.setAttribute('aria-label',isMonth?'주간 보기로 전환':'월간 보기로 전환');calendar.classList.toggle('month-view',isMonth);calendar.replaceChildren();const names=['월','화','수','목','금','토','일'];const count=isMonth?Math.round((end-first)/86400000)+1:7;for(let i=0;i<count;i++){const day=addDays(first,i);const date=iso(day);const box=document.createElement('div');box.className='day';if(isMonth && day.getMonth()!==monthDate.getMonth())box.classList.add('outside-month');const heading=document.createElement('div');heading.className='day-head';heading.textContent=`${names[i % 7]} ${day.getMonth()+1}/${day.getDate()}`;box.append(heading);events.filter(e=>belongsToClass(e)&&e.date===date).forEach(e=>{const item=document.createElement('div');item.className='event';const subject=document.createElement('strong');subject.textContent=e.subject;const task=document.createElement('span');task.textContent=e.task;const remaining=document.createElement('small');const left=daysLeft(e.date);remaining.textContent=left===0?'D-day':left>0?`D-${left}`:`D+${-left}`;const controls=document.createElement('div');controls.className='controls';const edit=document.createElement('button');edit.textContent='수정';edit.onclick=()=>{editingId=e.id;eventClass.value=/^[1-6]$/.test(String(e.classId))?String(e.classId):'';document.getElementById('subject').value=e.subject;document.getElementById('task').value=e.task;dateInput.value=e.date;document.getElementById('form-title').textContent='수행평가 수정';document.getElementById('cancel').hidden=false;form.scrollIntoView({behavior:'smooth'});};const del=document.createElement('button');del.textContent='삭제';del.onclick=async()=>{if(!confirm('선택한 일정 삭제?'))return;try{await remove(ref(db,`schedules/${e.id}`));}catch(err){alert('일정 삭제 실패: 관리자 권한 또는 연결 상태 확인. '+err.message);}};if(admin)controls.append(edit,del);item.append(subject,task,remaining);if(admin)item.append(controls);box.append(item);});calendar.append(box);}}
+function render(){const isMonth=viewMode==='month';const monthFirst=new Date(monthDate.getFullYear(),monthDate.getMonth(),1);const monthLast=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0);const first=isMonth?startOfWeek(monthFirst):weekStart;const end=isMonth?addDays(startOfWeek(monthLast),6):addDays(weekStart,6);document.getElementById('range').textContent=isMonth?`${monthDate.getFullYear()}년 ${monthDate.getMonth()+1}월`:`${iso(weekStart)} ~ ${iso(end)}`;document.getElementById('today').textContent=isMonth?'이번 달':'이번 주';const plannerToggle=document.getElementById('planner-toggle');plannerToggle.textContent=isMonth?'Monthly Planner':'Weekly Planner';plannerToggle.setAttribute('aria-label',isMonth?'주간 보기로 전환':'월간 보기로 전환');calendar.classList.toggle('month-view',isMonth);calendar.replaceChildren();const names=['월','화','수','목','금','토','일'];const count=isMonth?Math.round((end-first)/86400000)+1:7;for(let i=0;i<count;i++){const day=addDays(first,i);const date=iso(day);const box=document.createElement('div');box.className='day';if(isMonth && day.getMonth()!==monthDate.getMonth())box.classList.add('outside-month');const heading=document.createElement('div');heading.className='day-head';heading.textContent=`${names[i % 7]} ${day.getMonth()+1}/${day.getDate()}`;box.append(heading);events.filter(e=>belongsToClass(e)&&e.date===date).forEach(e=>{const item=document.createElement('div');item.className=`event ${scheduleClass(e)}`;const subject=document.createElement('strong');subject.textContent=scheduleLabel(e);const task=document.createElement('span');task.textContent=`${e.subject} · ${e.task}`;const remaining=document.createElement('small');const left=daysLeft(e.date);remaining.textContent=left===0?'D-day':left>0?`D-${left}`:`D+${-left}`;const controls=document.createElement('div');controls.className='controls';const edit=document.createElement('button');edit.textContent='수정';edit.onclick=()=>{editingId=e.id;eventClass.value=/^[1-6]$/.test(String(e.classId))?String(e.classId):'';scheduleKind.value=isExamEvent(e)?'exam':'performance';examType.value=isExamEvent(e)?String(e.examType):'';syncExamTypeField();document.getElementById('subject').value=e.subject;document.getElementById('task').value=e.task;dateInput.value=e.date;document.getElementById('form-title').textContent='평가 일정 수정';document.getElementById('cancel').hidden=false;form.scrollIntoView({behavior:'smooth'});};const del=document.createElement('button');del.textContent='삭제';del.onclick=async()=>{if(!confirm('선택한 일정 삭제?'))return;try{await remove(ref(db,`schedules/${e.id}`));}catch(err){alert('일정 삭제 실패: 관리자 권한 또는 연결 상태 확인. '+err.message);}};if(admin)controls.append(edit,del);item.append(subject,task,remaining);if(admin)item.append(controls);box.append(item);});calendar.append(box);}}
 form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(!admin){alert('관리자 로그인 필요');return;}
@@ -63,17 +72,21 @@ form.addEventListener('submit',async e=>{
   const task=document.getElementById('task').value.trim();
   const date=dateInput.value;
   const classId=eventClass.value;
+  const kind=scheduleKind.value;
+  const selectedExamType=examType.value;
   if(!/^[1-6]$/.test(classId))return;
+  if(kind==='exam'&&!/^[1-4]$/.test(selectedExamType)){alert('정기고사 회차 선택');return;}
   if(!subject||!task||!date)return;
+  const schedule={subject,task,date,classId,kind,examType:kind==='exam'?selectedExamType:null};
   try {
-    if(editingId){await update(ref(db,`schedules/${editingId}`),{subject,task,date,classId});}
-    else {await set(push(eventsRef),{subject,task,date,classId});}
+    if(editingId){await update(ref(db,`schedules/${editingId}`),schedule);}
+    else {await set(push(eventsRef),schedule);}
     selectedClass=classId;classSelect.value=classId;updateClassMessage();
     try{localStorage.setItem('class-planner-class',classId);}catch{}
     resetForm();const savedDate=new Date(`${date}T12:00:00`);weekStart=startOfWeek(savedDate);monthDate=new Date(savedDate.getFullYear(),savedDate.getMonth(),1);render();
   } catch(err){alert('일정 저장 실패: 관리자 권한 또는 보안 규칙 확인. '+err.message);}
 });
-function resetForm(){form.reset();eventClass.value=selectedClass;dateInput.value=iso(new Date());editingId=null;document.getElementById('form-title').textContent='수행평가 추가';document.getElementById('cancel').hidden=true;}
+function resetForm(){form.reset();eventClass.value=selectedClass;scheduleKind.value='performance';examType.value='';syncExamTypeField();dateInput.value=iso(new Date());editingId=null;document.getElementById('form-title').textContent='평가 일정 추가';document.getElementById('cancel').hidden=true;}
 document.getElementById('cancel').onclick=resetForm;
 document.getElementById('prev').onclick=()=>{if(viewMode==='month')monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()-1,1);else weekStart=addDays(weekStart,-7);render();};
 document.getElementById('next').onclick=()=>{if(viewMode==='month')monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,1);else weekStart=addDays(weekStart,7);render();};
