@@ -142,6 +142,16 @@ document.getElementById('admin-login').addEventListener('submit', async e=>{
 document.getElementById('logout').onclick=async()=>{await signOut(auth);await signInAnonymously(auth);};
 if(!auth.currentUser)signInAnonymously(auth).catch(err=>setStatus('로그인에 실패했습니다: '+err.message));
 
+const MEAL_API_URL='https://class-planner-meal.ohayul94.workers.dev';
+let mealDate=new Date();
+function mealYmd(date){return String(date.getFullYear())+String(date.getMonth()+1).padStart(2,'0')+String(date.getDate()).padStart(2,'0');}
+function mealDateLabel(date){return String(date.getFullYear())+'년 '+String(date.getMonth()+1)+'월 '+String(date.getDate())+'일';}
+async function loadMeal(){const content=document.getElementById('meal-content');const summary=document.getElementById('meal-summary');document.getElementById('meal-date').textContent=mealDateLabel(mealDate);summary.textContent='급식 정보를 불러오고 있습니다.';try{const response=await fetch(MEAL_API_URL+'?date='+mealYmd(mealDate));const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||'급식 정보를 불러오지 못했습니다.');content.replaceChildren();if(!data.menu?.length){const message=document.createElement('p');message.className='meal-message';message.textContent=data.message||'등록된 급식이 없습니다.';content.append(message);summary.textContent='급식 시간표';return;}const menu=document.createElement('ul');menu.className='meal-menu';data.menu.forEach(item=>{const li=document.createElement('li');li.textContent=item;menu.append(li);});content.append(menu);summary.textContent=data.mealType||'급식 시간표';}catch(error){content.replaceChildren();const message=document.createElement('p');message.className='meal-message';message.textContent='급식 정보를 불러오지 못했습니다.';content.append(message);summary.textContent='연결을 확인하십시오.';}}
+document.getElementById('meal-prev').addEventListener('click',()=>{mealDate=addDays(mealDate,-1);loadMeal();});
+document.getElementById('meal-next').addEventListener('click',()=>{mealDate=addDays(mealDate,1);loadMeal();});
+document.getElementById('meal-today').addEventListener('click',()=>{mealDate=new Date();loadMeal();});
+loadMeal();
+
 
 const mikuEasterEgg=document.getElementById('miku-easter-egg');
 if(mikuEasterEgg){
