@@ -1,0 +1,16 @@
+{
+  "name": "Class Planner | 평가 시간표",
+  "short_name": "평가 시간표",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#dff4f1",
+  "theme_color": "#dff4f1",
+  "icons": [
+    {
+      "src": "assets/mascot.png?v=home-icon-1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
