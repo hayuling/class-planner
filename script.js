@@ -35,6 +35,9 @@ function setStatus(message) { status.textContent = message; }
 let weekStart=startOfWeek(new Date());
 let monthDate=new Date();
 let viewMode='week';
+let activePlanner='schedule';
+let mealWeekStart=startOfWeek(new Date());
+let mealMonthDate=new Date();
 let editingId=null;
 const classSelect=document.getElementById('class-select');
 const eventClass=document.getElementById('event-class');
@@ -98,7 +101,7 @@ document.getElementById('cancel').onclick=resetForm;
 document.getElementById('prev').onclick=()=>{if(viewMode==='month')monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()-1,1);else weekStart=addDays(weekStart,-7);render();};
 document.getElementById('next').onclick=()=>{if(viewMode==='month')monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,1);else weekStart=addDays(weekStart,7);render();};
 document.getElementById('today').onclick=()=>{weekStart=startOfWeek(new Date());monthDate=new Date();render();};
-document.getElementById('planner-toggle').onclick=()=>{viewMode=viewMode==='week'?'month':'week';render();};
+document.getElementById('planner-toggle').onclick=()=>{viewMode=viewMode==='week'?'month':'week';if(activePlanner==='meal')renderMeal();else render();};
 dateInput.value=iso(new Date());render();
 onAuthStateChanged(auth, user => {
   admin=isAdminUser(user);
@@ -143,15 +146,16 @@ document.getElementById('logout').onclick=async()=>{await signOut(auth);await si
 if(!auth.currentUser)signInAnonymously(auth).catch(err=>setStatus('로그인에 실패했습니다: '+err.message));
 
 const MEAL_API_URL='https://class-planner-meal.ohayul94.workers.dev';
-let mealDate=new Date();
+const mealCache=new Map();
 function mealYmd(date){return String(date.getFullYear())+String(date.getMonth()+1).padStart(2,'0')+String(date.getDate()).padStart(2,'0');}
-function mealDateLabel(date){return String(date.getFullYear())+'년 '+String(date.getMonth()+1)+'월 '+String(date.getDate())+'일';}
-async function loadMeal(){const content=document.getElementById('meal-content');const summary=document.getElementById('meal-summary');document.getElementById('meal-date').textContent=mealDateLabel(mealDate);summary.textContent='급식 정보를 불러오고 있습니다.';try{const response=await fetch(MEAL_API_URL+'?date='+mealYmd(mealDate));const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||'급식 정보를 불러오지 못했습니다.');content.replaceChildren();if(!data.menu?.length){const message=document.createElement('p');message.className='meal-message';message.textContent=data.message||'등록된 급식이 없습니다.';content.append(message);summary.textContent='급식 시간표';return;}const menu=document.createElement('ul');menu.className='meal-menu';data.menu.forEach(item=>{const li=document.createElement('li');li.textContent=item;menu.append(li);});content.append(menu);summary.textContent=data.mealType||'급식 시간표';}catch(error){content.replaceChildren();const message=document.createElement('p');message.className='meal-message';message.textContent='급식 정보를 불러오지 못했습니다.';content.append(message);summary.textContent='연결을 확인하십시오.';}}
-document.getElementById('meal-prev').addEventListener('click',()=>{mealDate=addDays(mealDate,-1);loadMeal();});
-document.getElementById('meal-next').addEventListener('click',()=>{mealDate=addDays(mealDate,1);loadMeal();});
-document.getElementById('meal-today').addEventListener('click',()=>{mealDate=new Date();loadMeal();});
-loadMeal();
-
+function setPlanner(type){activePlanner=type;const schedule=type==='schedule';document.getElementById('schedule-view').hidden=!schedule;document.getElementById('meal-view').hidden=schedule;const scheduleButton=document.getElementById('schedule-view-button');const mealButton=document.getElementById('meal-view-button');scheduleButton.classList.toggle('is-active',schedule);mealButton.classList.toggle('is-active',!schedule);scheduleButton.setAttribute('aria-selected',String(schedule));mealButton.setAttribute('aria-selected',String(!schedule));if(schedule)render();else renderMeal();}
+function fetchMeal(date){const key=mealYmd(date);if(mealCache.has(key))return;mealCache.set(key,{loading:true});fetch(MEAL_API_URL+'?date='+key).then(response=>response.json().then(data=>({response,data}))).then(({response,data})=>{if(!response.ok||data.error)throw new Error(data.error||'급식 조회 실패');mealCache.set(key,{menu:data.menu||[],mealType:data.mealType||'',message:data.message||''});}).catch(()=>mealCache.set(key,{menu:[],message:'급식 정보를 불러오지 못했습니다.'})).finally(()=>{if(activePlanner==='meal')renderMeal();});}
+function renderMeal(){const isMonth=viewMode==='month';const monthFirst=new Date(mealMonthDate.getFullYear(),mealMonthDate.getMonth(),1);const monthLast=new Date(mealMonthDate.getFullYear(),mealMonthDate.getMonth()+1,0);const first=isMonth?startOfWeek(monthFirst):mealWeekStart;const end=isMonth?addDays(startOfWeek(monthLast),6):addDays(mealWeekStart,6);document.getElementById('meal-range').textContent=isMonth?String(mealMonthDate.getFullYear())+'년 '+String(mealMonthDate.getMonth()+1)+'월':iso(mealWeekStart)+' ~ '+iso(end);document.getElementById('meal-today').textContent=isMonth?'이번 달':'이번 주';const toggle=document.getElementById('planner-toggle');toggle.textContent=isMonth?'Monthly Planner':'Weekly Planner';toggle.setAttribute('aria-label',isMonth?'주간 보기로 전환':'월간 보기로 전환');const content=document.getElementById('meal-content');content.classList.toggle('month-view',isMonth);content.replaceChildren();const names=['월','화','수','목','금','토','일'];const count=isMonth?Math.round((end-first)/86400000)+1:7;for(let i=0;i<count;i++){const day=addDays(first,i);const box=document.createElement('div');box.className='meal-day';if(isMonth&&day.getMonth()!==mealMonthDate.getMonth())box.classList.add('outside-month');const heading=document.createElement('div');heading.className='meal-day-head';heading.textContent=names[i%7]+' '+(day.getMonth()+1)+'/'+day.getDate();const data=mealCache.get(mealYmd(day));if(!data){fetchMeal(day);const loading=document.createElement('p');loading.className='meal-loading';loading.textContent='불러오는 중';box.append(heading,loading);}else if(data.loading){const loading=document.createElement('p');loading.className='meal-loading';loading.textContent='불러오는 중';box.append(heading,loading);}else if(!data.menu.length){const empty=document.createElement('p');empty.className='meal-empty';empty.textContent=data.message||'등록된 급식 없음';box.append(heading,empty);}else{const type=document.createElement('strong');type.className='meal-type';type.textContent=data.mealType||'급식';const list=document.createElement('ul');list.className='meal-items';data.menu.forEach(item=>{const li=document.createElement('li');li.textContent=item;list.append(li);});box.append(heading,type,list);}content.append(box);}document.getElementById('meal-summary').textContent=isMonth?'한 달 급식':'이번 주 급식';}
+document.getElementById('schedule-view-button').addEventListener('click',()=>setPlanner('schedule'));
+document.getElementById('meal-view-button').addEventListener('click',()=>setPlanner('meal'));
+document.getElementById('meal-prev').addEventListener('click',()=>{if(viewMode==='month')mealMonthDate=new Date(mealMonthDate.getFullYear(),mealMonthDate.getMonth()-1,1);else mealWeekStart=addDays(mealWeekStart,-7);renderMeal();});
+document.getElementById('meal-next').addEventListener('click',()=>{if(viewMode==='month')mealMonthDate=new Date(mealMonthDate.getFullYear(),mealMonthDate.getMonth()+1,1);else mealWeekStart=addDays(mealWeekStart,7);renderMeal();});
+document.getElementById('meal-today').addEventListener('click',()=>{mealWeekStart=startOfWeek(new Date());mealMonthDate=new Date();renderMeal();});
 
 const mikuEasterEgg=document.getElementById('miku-easter-egg');
 if(mikuEasterEgg){
