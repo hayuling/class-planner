@@ -9,3 +9,6 @@ header h1{word-break:keep-all}.mobile-calendar-hint{display:none}@media(max-widt
 
 /* 평가 일정 확장: 각진 카드와 일정 종류 색상 */
 header,.panel{border-radius:4px}.tag,button,input,select,.day,.event{border-radius:3px}#event-form{grid-template-columns:repeat(5,minmax(0,1fr))}.event.event-exam-1{background:#ffe8f0;border-left-color:#e56b91;color:#87324d}.event.event-exam-2{background:#eee8ff;border-left-color:#8a63d2;color:#4d347d}.event.event-exam-3{background:#e8f2ff;border-left-color:#2f80ed;color:#1c4c85}.event.event-exam-4{background:#e6f7ed;border-left-color:#31a36c;color:#216144}.event.event-performance small,.event.event-exam-1 small,.event.event-exam-2 small,.event.event-exam-3 small,.event.event-exam-4 small{color:inherit;opacity:.72}@media(max-width:750px){#event-form{grid-template-columns:1fr}}
+
+/* 수행평가: 기존 민트색 */
+.event.event-performance{background:#e1f3ed;border-left-color:#359d94;color:#234e49}
