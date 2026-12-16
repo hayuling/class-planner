@@ -21,4 +21,4 @@ header,.panel{border-radius:4px}.tag,button,input,select,.day,.event{border-radi
 
 .dinner{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
 
-.event.event-exam-midterm{background:#ffe8f0;border-left-color:#e56b91;color:#87324d}.event.event-exam-final{background:#eee8ff;border-left-color:#8a63d2;color:#4d347d}.event.event-exam-midterm small,.event.event-exam-final small{color:inherit;opacity:.72}.day.is-today,.meal-day.is-today{border-color:#f28cac;box-shadow:inset 0 0 0 1px #f28cac}
+.event.event-exam-midterm{background:#ffe8f0;border-left-color:#e56b91;color:#87324d}.event.event-exam-final{background:#eee8ff;border-left-color:#8a63d2;color:#4d347d}.event.event-exam-midterm small,.event.event-exam-final small{color:inherit;opacity:.72}.day.is-today,.meal-day.is-today{border-color:#76cdea;box-shadow:inset 0 0 0 1px #76cdea}
