@@ -39,17 +39,23 @@ let activePlanner='schedule';
 let mealWeekStart=startOfWeek(new Date());
 let mealMonthDate=new Date();
 let editingId=null;
+const gradeSelect=document.getElementById('grade-select');
 const classSelect=document.getElementById('class-select');
+const eventGrade=document.getElementById('event-grade');
 const eventClass=document.getElementById('event-class');
 const subjectSearch=document.getElementById('subject-search');
 let subjectQuery='';
+let selectedGrade='1';
 let selectedClass='1';
-try {const saved=localStorage.getItem('class-planner-class');if(/^[1-6]$/.test(saved))selectedClass=saved;} catch {}
+try {const savedGrade=localStorage.getItem('class-planner-grade');if(/^[1-3]$/.test(savedGrade))selectedGrade=savedGrade;const savedClass=localStorage.getItem('class-planner-class');if(/^[1-6]$/.test(savedClass))selectedClass=savedClass;} catch {}
+gradeSelect.value=selectedGrade;
 classSelect.value=selectedClass;
+eventGrade.value=selectedGrade;
 eventClass.value=selectedClass;
-function belongsToClass(event){return String(event.classId)===selectedClass;}
+function belongsToClass(event){return String(event.classId)===selectedClass&&String(event.gradeId||'1')===selectedGrade;}
 function matchesEvent(event){return belongsToClass(event)&&(!subjectQuery||String(event.subject||'').toLowerCase().includes(subjectQuery));}
-function updateClassMessage(){document.getElementById('class-message').textContent=`${selectedClass}반 일정을 확인하십시오.`;}
+function updateClassMessage(){document.getElementById('class-message').textContent=`${selectedGrade}학년 ${selectedClass}반 일정을 확인하십시오.`;}
+gradeSelect.addEventListener('change',()=>{selectedGrade=gradeSelect.value;resetForm();try{localStorage.setItem('class-planner-grade',selectedGrade);}catch{}updateClassMessage();render();});
 classSelect.addEventListener('change',()=>{selectedClass=classSelect.value;resetForm();try{localStorage.setItem('class-planner-class',selectedClass);}catch{}updateClassMessage();render();});
 function focusSubjectSchedule(){if(!subjectQuery)return;const matching=events.filter(e=>belongsToClass(e)&&String(e.subject||'').toLowerCase().includes(subjectQuery)).sort((a,b)=>a.date.localeCompare(b.date));const target=matching.find(e=>daysLeft(e.date)>=0)||matching[0];if(!target)return;const targetDate=new Date(`${target.date}T12:00:00`);weekStart=startOfWeek(targetDate);monthDate=new Date(targetDate.getFullYear(),targetDate.getMonth(),1);}
 subjectSearch.addEventListener('input',()=>{subjectQuery=subjectSearch.value.trim().toLowerCase();focusSubjectSchedule();render();});
@@ -73,7 +79,7 @@ function iso(date){return `${date.getFullYear()}-${String(date.getMonth()+1).pad
 
 function daysLeft(ymd){const today=new Date();const a=Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());const [y,m,d]=ymd.split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-a)/86400000);}
 function renderUpcoming(){const list=document.getElementById('upcoming-list');const summary=document.getElementById('upcoming-summary');const today=iso(new Date());const weekEnd=iso(addDays(startOfWeek(new Date()),6));list.replaceChildren();const upcoming=events.filter(e=>belongsToClass(e)&&e.date>=today&&e.date<=weekEnd).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);summary.textContent=upcoming.length?`이번 주 남은 일정 ${upcoming.length}건을 표시합니다.`:'이번 주 남은 일정이 없습니다.';if(!upcoming.length){const empty=document.createElement('p');empty.className='upcoming-empty';empty.textContent='이번 주 남은 일정이 없습니다.';list.append(empty);return;}upcoming.forEach(e=>{const item=document.createElement('article');item.className=`upcoming-item event ${scheduleClass(e)}`;const type=document.createElement('strong');type.textContent=scheduleLabel(e);const detail=document.createElement('span');detail.textContent=`${e.subject} · ${e.task}`;const date=document.createElement('small');const left=daysLeft(e.date);date.textContent=`${e.date} · ${left===0?'D-day':`D-${left}`}`;item.append(type,detail,date);list.append(item);});}
-function render(){const isMonth=viewMode==='month';const monthFirst=new Date(monthDate.getFullYear(),monthDate.getMonth(),1);const monthLast=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0);const first=isMonth?startOfWeek(monthFirst):weekStart;const end=isMonth?addDays(startOfWeek(monthLast),6):addDays(weekStart,6);document.getElementById('range').textContent=isMonth?`${monthDate.getFullYear()}년 ${monthDate.getMonth()+1}월`:`${iso(weekStart)} ~ ${iso(end)}`;document.getElementById('today').textContent=isMonth?'이번 달':'이번 주';const plannerToggle=document.getElementById('planner-toggle');plannerToggle.textContent=isMonth?'Monthly Planner':'Weekly Planner';plannerToggle.setAttribute('aria-label',isMonth?'주간 보기로 전환':'월간 보기로 전환');calendar.classList.toggle('month-view',isMonth);calendar.replaceChildren();const names=['월','화','수','목','금','토','일'];const count=isMonth?Math.round((end-first)/86400000)+1:7;for(let i=0;i<count;i++){const day=addDays(first,i);const date=iso(day);const box=document.createElement('div');box.className='day';if(date===iso(new Date()))box.classList.add('is-today');if(isMonth && day.getMonth()!==monthDate.getMonth())box.classList.add('outside-month');const heading=document.createElement('div');heading.className='day-head';heading.textContent=`${names[i % 7]} ${day.getMonth()+1}/${day.getDate()}`;box.append(heading);events.filter(e=>matchesEvent(e)&&e.date===date).forEach(e=>{const item=document.createElement('div');item.className=`event ${scheduleClass(e)}`;const subject=document.createElement('strong');subject.textContent=scheduleLabel(e);const task=document.createElement('span');task.textContent=`${e.subject} · ${e.task}`;const remaining=document.createElement('small');const left=daysLeft(e.date);remaining.textContent=left===0?'D-day':left>0?`D-${left}`:`D+${-left}`;const controls=document.createElement('div');controls.className='controls';const edit=document.createElement('button');edit.textContent='수정';edit.onclick=()=>{editingId=e.id;eventClass.value=/^[1-6]$/.test(String(e.classId))?String(e.classId):'';scheduleKind.value=isExamEvent(e)?'exam':'performance';examType.value=isExamEvent(e)?String(e.examType):'';syncExamTypeField();document.getElementById('subject').value=e.subject;document.getElementById('task').value=e.task;dateInput.value=e.date;document.getElementById('form-title').textContent='평가 일정 수정';document.getElementById('cancel').hidden=false;form.scrollIntoView({behavior:'smooth'});};const del=document.createElement('button');del.textContent='삭제';del.onclick=async()=>{if(!confirm('선택한 일정을 삭제하시겠습니까?'))return;try{await remove(ref(db,`schedules/${e.id}`));}catch(err){alert('일정을 삭제하지 못했습니다. 관리자 권한 또는 연결 상태를 확인하십시오. '+err.message);}};if(admin)controls.append(edit,del);item.append(subject,task,remaining);if(admin)item.append(controls);box.append(item);});calendar.append(box);}renderUpcoming();}
+function render(){const isMonth=viewMode==='month';const monthFirst=new Date(monthDate.getFullYear(),monthDate.getMonth(),1);const monthLast=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0);const first=isMonth?startOfWeek(monthFirst):weekStart;const end=isMonth?addDays(startOfWeek(monthLast),6):addDays(weekStart,6);document.getElementById('range').textContent=isMonth?`${monthDate.getFullYear()}년 ${monthDate.getMonth()+1}월`:`${iso(weekStart)} ~ ${iso(end)}`;document.getElementById('today').textContent=isMonth?'이번 달':'이번 주';const plannerToggle=document.getElementById('planner-toggle');plannerToggle.textContent=isMonth?'Monthly Planner':'Weekly Planner';plannerToggle.setAttribute('aria-label',isMonth?'주간 보기로 전환':'월간 보기로 전환');calendar.classList.toggle('month-view',isMonth);calendar.replaceChildren();const names=['월','화','수','목','금','토','일'];const count=isMonth?Math.round((end-first)/86400000)+1:7;for(let i=0;i<count;i++){const day=addDays(first,i);const date=iso(day);const box=document.createElement('div');box.className='day';if(date===iso(new Date()))box.classList.add('is-today');if(isMonth && day.getMonth()!==monthDate.getMonth())box.classList.add('outside-month');const heading=document.createElement('div');heading.className='day-head';heading.textContent=`${names[i % 7]} ${day.getMonth()+1}/${day.getDate()}`;box.append(heading);events.filter(e=>matchesEvent(e)&&e.date===date).forEach(e=>{const item=document.createElement('div');item.className=`event ${scheduleClass(e)}`;const subject=document.createElement('strong');subject.textContent=scheduleLabel(e);const task=document.createElement('span');task.textContent=`${e.subject} · ${e.task}`;const remaining=document.createElement('small');const left=daysLeft(e.date);remaining.textContent=left===0?'D-day':left>0?`D-${left}`:`D+${-left}`;const controls=document.createElement('div');controls.className='controls';const edit=document.createElement('button');edit.textContent='수정';edit.onclick=()=>{editingId=e.id;eventGrade.value=/^[1-3]$/.test(String(e.gradeId))?String(e.gradeId):'1';eventClass.value=/^[1-6]$/.test(String(e.classId))?String(e.classId):'';scheduleKind.value=isExamEvent(e)?'exam':'performance';examType.value=isExamEvent(e)?String(e.examType):'';syncExamTypeField();document.getElementById('subject').value=e.subject;document.getElementById('task').value=e.task;dateInput.value=e.date;document.getElementById('form-title').textContent='평가 일정 수정';document.getElementById('cancel').hidden=false;form.scrollIntoView({behavior:'smooth'});};const del=document.createElement('button');del.textContent='삭제';del.onclick=async()=>{if(!confirm('선택한 일정을 삭제하시겠습니까?'))return;try{await remove(ref(db,`schedules/${e.id}`));}catch(err){alert('일정을 삭제하지 못했습니다. 관리자 권한 또는 연결 상태를 확인하십시오. '+err.message);}};if(admin)controls.append(edit,del);item.append(subject,task,remaining);if(admin)item.append(controls);box.append(item);});calendar.append(box);}renderUpcoming();}
 form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(!admin){alert('관리자 로그인 후 이용하십시오.');return;}
@@ -81,22 +87,23 @@ form.addEventListener('submit',async e=>{
   const subject=document.getElementById('subject').value.trim();
   const task=document.getElementById('task').value.trim();
   const date=dateInput.value;
+  const gradeId=eventGrade.value;
   const classId=eventClass.value;
   const kind=scheduleKind.value;
   const selectedExamType=examType.value;
-  if(!/^[1-6]$/.test(classId))return;
+  if(!/^[1-3]$/.test(gradeId)||!/^[1-6]$/.test(classId))return;
   if(kind==='exam'&&!['midterm','final'].includes(selectedExamType)){alert('정기고사 종류를 선택하십시오.');return;}
   if(!subject||!task||!date)return;
-  const schedule={subject,task,date,classId,kind,examType:kind==='exam'?selectedExamType:null};
+  const schedule={subject,task,date,gradeId,classId,kind,examType:kind==='exam'?selectedExamType:null};
   try {
     if(editingId){await update(ref(db,`schedules/${editingId}`),schedule);}
     else {await set(push(eventsRef),schedule);}
-    selectedClass=classId;classSelect.value=classId;updateClassMessage();
-    try{localStorage.setItem('class-planner-class',classId);}catch{}
+    selectedGrade=gradeId;selectedClass=classId;gradeSelect.value=gradeId;classSelect.value=classId;updateClassMessage();
+    try{localStorage.setItem('class-planner-grade',gradeId);localStorage.setItem('class-planner-class',classId);}catch{}
     resetForm();const savedDate=new Date(`${date}T12:00:00`);weekStart=startOfWeek(savedDate);monthDate=new Date(savedDate.getFullYear(),savedDate.getMonth(),1);render();
   } catch(err){alert('일정을 저장하지 못했습니다. 관리자 권한 또는 보안 규칙을 확인하십시오. '+err.message);}
 });
-function resetForm(){form.reset();eventClass.value=selectedClass;scheduleKind.value='performance';examType.value='';syncExamTypeField();dateInput.value=iso(new Date());editingId=null;document.getElementById('form-title').textContent='평가 일정 추가';document.getElementById('cancel').hidden=true;}
+function resetForm(){form.reset();eventGrade.value=selectedGrade;eventClass.value=selectedClass;scheduleKind.value='performance';examType.value='';syncExamTypeField();dateInput.value=iso(new Date());editingId=null;document.getElementById('form-title').textContent='평가 일정 추가';document.getElementById('cancel').hidden=true;}
 document.getElementById('cancel').onclick=resetForm;
 document.getElementById('prev').onclick=()=>{if(viewMode==='month')monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()-1,1);else weekStart=addDays(weekStart,-7);render();};
 document.getElementById('next').onclick=()=>{if(viewMode==='month')monthDate=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,1);else weekStart=addDays(weekStart,7);render();};
